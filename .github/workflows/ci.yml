@@ -1,0 +1,134 @@
+# Every change is built, packed and started on macOS. A tag `v*` puts the image into the release.
+name: CI
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  # What Dependabot does not see: tools pinned in scripts, new advisories.
+  schedule:
+    - cron: '47 5 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  test:
+    # Apple silicon and the oldest macOS that Homebrew has ready libraries for.
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - run: brew update --quiet && brew install --quiet adwaita-icon-theme cmake gtk4 libadwaita pkgconf python
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+          cache: false
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: test "$GITHUB_REF_TYPE" != tag || grep -qx "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets --locked -- -D warnings
+      - run: cargo build --release --locked
+      - run: tools/lyrebird.sh target/lyrebird
+      - run: python3 tools/bundle.py target/aarch64-apple-darwin/release/pwnger target/lyrebird dist/Pwnger.app
+      # An artifact forgets which files are programs, an archive in it does not.
+      - run: tar -cf Pwnger.tar -C dist Pwnger.app
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bundle
+          path: Pwnger.tar
+          if-no-files-found: error
+
+  image:
+    needs: test
+    runs-on: macos-15
+    # The keys of the owner reach only this job. It runs our script from the checkout and nothing of the libraries: what they
+    # have built is unpacked aside.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bundle
+          path: ${{ runner.temp }}/bundle
+      - run: mkdir "$RUNNER_TEMP/app" && tar -xf "$RUNNER_TEMP/bundle/Pwnger.tar" -C "$RUNNER_TEMP/app"
+      - name: Sign and pack
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          tools/dmg.sh "$RUNNER_TEMP/app/Pwnger.app" "dist/pwnger-$version-arm64.dmg"
+        env:
+          MACOS_CERTIFICATE_P12_BASE64: ${{ github.ref_type == 'tag' && secrets.MACOS_CERTIFICATE_P12_BASE64 || '' }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ github.ref_type == 'tag' && secrets.MACOS_CERTIFICATE_PASSWORD || '' }}
+          APPSTORE_API_KEY_P8_BASE64: ${{ github.ref_type == 'tag' && secrets.APPSTORE_API_KEY_P8_BASE64 || '' }}
+          APPSTORE_API_KEY_ID: ${{ github.ref_type == 'tag' && secrets.APPSTORE_API_KEY_ID || '' }}
+          APPSTORE_API_ISSUER_ID: ${{ github.ref_type == 'tag' && secrets.APPSTORE_API_ISSUER_ID || '' }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image
+          path: dist
+          if-no-files-found: error
+
+  start:
+    needs: image
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: image
+          path: dist
+      - run: mkdir -p "$RUNNER_TEMP/image" && hdiutil attach -quiet -mountpoint "$RUNNER_TEMP/image" dist/*.dmg && cp -R "$RUNNER_TEMP/image/Pwnger.app" /Applications/
+      - run: tools/try.sh /Applications/Pwnger.app "$RUNNER_TEMP/window.png"
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: picture
+          path: ${{ runner.temp }}/window.png
+
+  deny:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
+      - run: python3 linux-client/core/tools/docs.py
+
+  newest:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - run: python3 linux-client/core/tools/deps.py
+
+  release:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: [start, deny]
+    runs-on: ubuntu-24.04
+    # The only job that may write here, and it runs nothing of ours or of the libraries.
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: image
+          path: dist
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          (cd dist && sha256sum -- * > "$RUNNER_TEMP/sums" && mv "$RUNNER_TEMP/sums" SHA256SUMS)
+          gh release view "$GITHUB_REF_NAME" > /dev/null ||
+            gh release create "$GITHUB_REF_NAME" --verify-tag --prerelease --title "${GITHUB_REF_NAME#v}" --generate-notes
+          gh release upload "$GITHUB_REF_NAME" dist/* --clobber

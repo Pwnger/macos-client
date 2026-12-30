@@ -1,0 +1,49 @@
+#!/bin/sh
+# Signs Pwnger.app and packs it: tools/dmg.sh <Pwnger.app> <file.dmg>
+# With MACOS_CERTIFICATE_P12_BASE64 and MACOS_CERTIFICATE_PASSWORD it signs with the Developer ID certificate, and with
+# APPSTORE_API_KEY_P8_BASE64, APPSTORE_API_KEY_ID and APPSTORE_API_ISSUER_ID Apple checks the image as well.
+# Without them the signature names nobody: the program runs, but macOS warns at the first start.
+set -eu
+app=$1 image=$2
+here=$(cd "$(dirname "$0")/.." && pwd)
+work=$(mktemp -d)
+trap 'security delete-keychain "$work/keys.keychain-db" 2> /dev/null || true; rm -rf "$work"' EXIT
+who=- how=
+if [ -n "${MACOS_CERTIFICATE_P12_BASE64:-}" ]; then
+    echo "$MACOS_CERTIFICATE_P12_BASE64" | base64 -d > "$work/key.p12"
+    pass=$(openssl rand -hex 16)
+    security create-keychain -p "$pass" "$work/keys.keychain-db"
+    security unlock-keychain -p "$pass" "$work/keys.keychain-db"
+    # codesign looks only in the keychains of this list; the deleted one leaves it by itself.
+    security list-keychains -d user | xargs security list-keychains -d user -s "$work/keys.keychain-db"
+    security import "$work/key.p12" -k "$work/keys.keychain-db" -P "$MACOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+    security set-key-partition-list -S apple-tool:,apple: -s -k "$pass" "$work/keys.keychain-db" > /dev/null
+    who=$(security find-identity -v -p codesigning "$work/keys.keychain-db" | awk 'NR == 1 { print $2 }')
+    how="--options runtime --timestamp --keychain $work/keys.keychain-db"
+fi
+# From the inside out: the signature of the whole covers the parts. $how is empty or several words.
+# shellcheck disable=SC2086
+{
+    find "$app/Contents/Frameworks" -name '*.dylib' -exec codesign --force --sign "$who" $how {} +
+    codesign --force --sign "$who" $how "$app/Contents/MacOS/lyrebird"
+    codesign --force --sign "$who" $how --entitlements "$here/assets/entitlements.plist" "$app"
+}
+codesign --verify --deep --strict "$app"
+# Apple looks through a file and gives a ticket for it. The program gets one too: without it the first start asks the internet.
+check() { # <what to send> <what to staple the ticket to>
+    xcrun notarytool submit "$1" --wait --key "$work/key.p8" --key-id "$APPSTORE_API_KEY_ID" --issuer "$APPSTORE_API_ISSUER_ID"
+    xcrun stapler staple "$2"
+}
+apple=
+if [ -n "${APPSTORE_API_KEY_P8_BASE64:-}" ] && [ "$who" != - ]; then
+    apple=yes
+    echo "$APPSTORE_API_KEY_P8_BASE64" | base64 -d > "$work/key.p8"
+    ditto -c -k --keepParent "$app" "$work/app.zip"
+    check "$work/app.zip" "$app"
+fi
+mkdir "$work/image"
+cp -R "$app" "$work/image/"
+ln -s /Applications "$work/image/Applications"
+mkdir -p "$(dirname "$image")"
+hdiutil create -quiet -volname Pwnger -srcfolder "$work/image" -fs HFS+ -format ULFO -ov "$image"
+[ -z "$apple" ] || check "$image" "$image"

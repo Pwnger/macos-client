@@ -1,0 +1,56 @@
+[package]
+name = "pwnger-macos"
+version = "0.1.2"
+edition = "2024"
+publish = false
+license = "AGPL-3.0-only"
+description = "Private messenger over Tor"
+authors = ["Pwnger <pwnger@users.noreply.github.com>"]
+
+[[bin]]
+name = "pwnger"
+path = "src/main.rs"
+
+[workspace]
+exclude = ["linux-client"]
+
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
+
+[dependencies]
+gtk = { package = "gtk4", version = "0.11.5", features = ["v4_12"] }
+msgr-core = { path = "linux-client/core/crates/core" }
+msgr-gtk = { package = "pwnger", path = "linux-client/crates/window" }
+msgr-words = { path = "linux-client/core/crates/words" }
+tokio = { version = "1.55.1", features = ["rt-multi-thread"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6.5"
+objc2-app-kit = { version = "0.3.2", default-features = false, features = [
+    "std",
+    "NSApplication",
+    "NSResponder",
+    "NSWindow",
+] }
+objc2-core-foundation = "0.3.2"
+objc2-core-graphics = { version = "0.3.2", features = ["CGSession"] }
+rustix = { version = "1.1.7", features = ["process", "time"] }
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+strip = "symbols"
+
+# `arti` with the changes of the core: linux-client/core/tools/vendor.py.
+[patch.crates-io]
+tor-circmgr = { path = "linux-client/core/vendor/tor-circmgr" }
+tor-dirclient = { path = "linux-client/core/vendor/tor-dirclient" }
+tor-dirmgr = { path = "linux-client/core/vendor/tor-dirmgr" }
+tor-hsservice = { path = "linux-client/core/vendor/tor-hsservice" }
+tor-persist = { path = "linux-client/core/vendor/tor-persist" }

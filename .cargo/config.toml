@@ -1,0 +1,6 @@
+[build]
+target = "aarch64-apple-darwin"
+
+# tools/bundle.py writes longer paths of the libraries into the program.
+[target.aarch64-apple-darwin]
+rustflags = ["-C", "link-arg=-Wl,-headerpad_max_install_names"]
