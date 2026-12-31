@@ -18,6 +18,7 @@ jobs:
   test:
     # Apple silicon and the oldest macOS that Homebrew has ready libraries for.
     runs-on: macos-15
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -46,6 +47,7 @@ jobs:
   image:
     needs: test
     runs-on: macos-15
+    timeout-minutes: 120
     # The keys of the owner reach only this job. It runs our script from the checkout and nothing of the libraries: what they
     # have built is unpacked aside.
     steps:
@@ -76,6 +78,7 @@ jobs:
   start:
     needs: image
     runs-on: macos-15
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -94,6 +97,7 @@ jobs:
 
   deny:
     runs-on: ubuntu-24.04
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -105,6 +109,7 @@ jobs:
   newest:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -116,6 +121,7 @@ jobs:
     if: github.event_name == 'push' && github.ref_type == 'tag'
     needs: [start, deny]
     runs-on: ubuntu-24.04
+    timeout-minutes: 120
     # The only job that may write here, and it runs nothing of ours or of the libraries.
     permissions:
       contents: write
