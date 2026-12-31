@@ -15,6 +15,7 @@ path = "src/main.rs"
 exclude = ["linux-client"]
 
 [lints.rust]
+warnings = { level = "deny", priority = -1 }
 unsafe_code = "deny"
 
 [lints.clippy]
@@ -28,18 +29,33 @@ gtk = { package = "gtk4", version = "0.11.5", features = ["v4_12"] }
 msgr-core = { path = "linux-client/core/crates/core" }
 msgr-gtk = { package = "pwnger", path = "linux-client/crates/window" }
 msgr-words = { path = "linux-client/core/crates/words" }
-tokio = { version = "1.55.1", features = ["rt-multi-thread"] }
+tokio = { version = "1.55.1", features = ["rt-multi-thread", "sync"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6.2"
 objc2 = "0.6.5"
 objc2-app-kit = { version = "0.3.2", default-features = false, features = [
     "std",
     "NSApplication",
     "NSResponder",
     "NSWindow",
+    "NSWorkspace",
 ] }
 objc2-core-foundation = "0.3.2"
 objc2-core-graphics = { version = "0.3.2", features = ["CGSession"] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = [
+    "std",
+    "block2",
+    "NSError",
+    "NSNotification",
+    "NSOperation",
+    "NSString",
+] }
+objc2-local-authentication = { version = "0.3.2", default-features = false, features = [
+    "std",
+    "LAContext",
+    "block2",
+] }
 rustix = { version = "1.1.7", features = ["process", "time"] }
 
 [profile.release]

@@ -41,7 +41,7 @@ The database lies encrypted in `~/Library/Application Support/Pwnger` and stays 
 | Bluetooth | no; nearby exchange goes over the local network and through files |
 | Camera | no; a QR code is read from a picture or the clipboard |
 | Screen readers | no: GTK for macOS is built without them |
-| Screenshots and recordings | the window asks macOS to leave it out; a switch in the settings lets it be seen |
+| Screenshots and recordings | the window asks macOS to leave it out, but since 15.4 programs that record the screen may see it all the same; a switch in the settings lets it be seen |
 | Siri | a program cannot forbid it to read the screen: add Pwnger in System Settings → Siri → Excluded Apps |
 | Texts of GTK itself | in English, for example the menu of a text field |
 

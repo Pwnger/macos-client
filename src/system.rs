@@ -1,15 +1,27 @@
 //! Calls of macOS. The only place with `unsafe`.
 #![allow(unsafe_code)]
 
-use std::sync::LazyLock;
+use std::ptr::NonNull;
 use std::sync::atomic::{AtomicI64, Ordering};
+use std::sync::{LazyLock, Mutex};
 use std::time::Instant;
 
+use block2::RcBlock;
+use gtk::gio;
+use gtk::prelude::*;
+use msgr_gtk::finger::{Answer, Finger};
 use objc2::MainThreadMarker;
-use objc2_app_kit::{NSApplication, NSWindowSharingType};
+use objc2::rc::Retained;
+use objc2::runtime::Bool;
+use objc2_app_kit::{
+    NSApplication, NSWindowSharingType, NSWorkspace, NSWorkspaceWillPowerOffNotification,
+};
 use objc2_core_foundation::{CFBoolean, CFLocale, CFString, CFType};
 use objc2_core_graphics::CGSessionCopyCurrentDictionary;
+use objc2_foundation::{NSError, NSNotification, NSString};
+use objc2_local_authentication::{LAContext, LAPolicy};
 use rustix::time::{ClockId, clock_gettime};
+use tokio::sync::oneshot;
 
 /// GTK looks for its icons and settings inside Pwnger.app and not where it was built.
 pub fn own_data() {
@@ -71,4 +83,77 @@ pub fn conceal(on: bool) {
     for i in 0..all.count() {
         all.objectAtIndex(i).setSharingType(sharing);
     }
+}
+
+/// GTK answers "not now" to the end of the session while there is the action `quit`, and that would stop the whole computer
+/// from being shut down. So the program ends before it is asked.
+pub fn before_power_off() {
+    let told = RcBlock::new(|_: NonNull<NSNotification>| {
+        // The system tells it in the main thread, where the window lives.
+        let Some(program) =
+            gio::Application::default().filter(|_| MainThreadMarker::new().is_some())
+        else {
+            return;
+        };
+        program.activate_action("quit", None);
+        program.remove_action("quit");
+    });
+    let center = NSWorkspace::sharedWorkspace().notificationCenter();
+    // SAFETY: the block holds nothing of ours. It stays for as long as the program runs.
+    unsafe {
+        center.addObserverForName_object_queue_usingBlock(
+            Some(NSWorkspaceWillPowerOffNotification),
+            None,
+            None,
+            &told,
+        );
+    }
+}
+
+/// Without the password of the computer in its place: whoever knows that one need not be the owner of the messages.
+const FINGERS: LAPolicy = LAPolicy::DeviceOwnerAuthenticationWithBiometrics;
+
+pub const TOUCH_ID: Finger = Finger {
+    ready: || {
+        Box::pin(async {
+            // SAFETY: a question without arguments of ours.
+            unsafe { LAContext::new().canEvaluatePolicy_error(FINGERS) }.is_ok()
+        })
+    },
+    ask: touch,
+    window: true,
+};
+
+/// The question of the system. It leaves the screen when nobody waits for the answer any more.
+struct Question(Retained<LAContext>);
+
+impl Drop for Question {
+    fn drop(&mut self) {
+        // SAFETY: allowed at any time, also after the answer.
+        unsafe { self.0.invalidate() };
+    }
+}
+
+fn touch(why: &str) -> Answer {
+    // SAFETY: an object without arguments.
+    let question = Question(unsafe { LAContext::new() });
+    let (tell, told) = oneshot::channel();
+    let tell = Mutex::new(Some(tell));
+    // The system calls it from a thread of its own.
+    let reply = RcBlock::new(move |yes: Bool, _: *mut NSError| {
+        if let Some(tell) = tell.lock().ok().and_then(|mut tell| tell.take()) {
+            let _ = tell.send(yes.as_bool());
+        }
+    });
+    // SAFETY: the block may go to another thread: it holds only the sender under its lock. The reason is not empty.
+    unsafe {
+        // An empty title takes away the button "Enter password".
+        question.0.setLocalizedFallbackTitle(Some(&NSString::new()));
+        let why = NSString::from_str(why);
+        question.0.evaluatePolicy_localizedReason_reply(FINGERS, &why, &reply);
+    }
+    Box::pin(async move {
+        let _question = question;
+        told.await.unwrap_or(false)
+    })
 }
