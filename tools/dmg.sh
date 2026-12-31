@@ -10,17 +10,34 @@ work=$(mktemp -d)
 trap 'security delete-keychain "$work/keys.keychain-db" 2> /dev/null || true; rm -rf "$work"' EXIT
 who=- how=
 if [ -n "${MACOS_CERTIFICATE_P12_BASE64:-}" ]; then
-    echo "$MACOS_CERTIFICATE_P12_BASE64" | base64 -d > "$work/key.p12"
-    pass=$(openssl rand -hex 16)
+    echo "$MACOS_CERTIFICATE_P12_BASE64" | base64 -d > "$work/given.p12"
+    # A line break at the end of a secret is not a part of the password.
+    given=$(printf %s "$MACOS_CERTIFICATE_PASSWORD") pass=$(openssl rand -hex 16)
+    export given pass
+    # `security` reads only the old form of these files, and calls the one that OpenSSL 3 writes a wrong password.
+    old=$(openssl version | sed -n 's/^OpenSSL [3-9].*/-legacy/p')
+    # shellcheck disable=SC2086
+    openssl pkcs12 $old -in "$work/given.p12" -passin env:given -nodes -out "$work/key.pem" 2> "$work/answer" || {
+        echo "MACOS_CERTIFICATE_PASSWORD does not open MACOS_CERTIFICATE_P12_BASE64, or that is not a .p12 file:" >&2
+        cat "$work/answer" >&2
+        exit 1
+    }
+    # shellcheck disable=SC2086
+    openssl pkcs12 -export $old -macalg sha1 -in "$work/key.pem" -passout env:pass -out "$work/key.p12"
     security create-keychain -p "$pass" "$work/keys.keychain-db"
     security unlock-keychain -p "$pass" "$work/keys.keychain-db"
     # codesign looks only in the keychains of this list; the deleted one leaves it by itself.
     security list-keychains -d user | xargs security list-keychains -d user -s "$work/keys.keychain-db"
-    security import "$work/key.p12" -k "$work/keys.keychain-db" -P "$MACOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+    security import "$work/key.p12" -k "$work/keys.keychain-db" -P "$pass" -T /usr/bin/codesign
     security set-key-partition-list -S apple-tool:,apple: -s -k "$pass" "$work/keys.keychain-db" > /dev/null
     # Outside the App Store macOS trusts no other kind.
     who=$(security find-identity -v -p codesigning "$work/keys.keychain-db" | awk '/"Developer ID Application:/ { print $2; exit }')
-    [ -n "$who" ] || { echo "no valid Developer ID Application certificate with its key in MACOS_CERTIFICATE_P12_BASE64" >&2; exit 1; }
+    [ -n "$who" ] || {
+        echo "no valid Developer ID Application certificate with its key in MACOS_CERTIFICATE_P12_BASE64. There is:" >&2
+        # Only the kinds: the log is public, and the names are not for it.
+        security find-identity -p codesigning "$work/keys.keychain-db" | sed -n 's/^ *[0-9]*) [0-9A-F]* "\([^:]*\):.*"/\1/p' | sort -u >&2
+        exit 1
+    }
     how="--options runtime --timestamp --keychain $work/keys.keychain-db"
 fi
 # From the inside out: the signature of the whole covers the parts. $how is empty or several words.
