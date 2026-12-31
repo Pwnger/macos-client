@@ -30,7 +30,7 @@ The window of [linux-client](https://github.com/Pwnger/linux-client) as a macOS 
 
 Take `pwnger-<version>-arm64.dmg` from the [releases](https://github.com/Pwnger/macos-client/releases) and drag Pwnger into Applications. It needs Apple silicon and macOS 15 or newer. The sums are in `SHA256SUMS`.
 
-macOS stops the first start of a program that Apple has not checked. Then: System Settings → Privacy & Security → Open Anyway.
+The program is signed, and Apple has checked it for malware.
 
 The database lies encrypted in `~/Library/Application Support/Pwnger` and stays there when the program is removed. Time Machine copies it with everything else.
 

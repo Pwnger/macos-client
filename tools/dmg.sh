@@ -53,13 +53,19 @@ check() { # <what to send> <what to staple the ticket to>
     set -- "$1" "$2" --key "$work/key.p8" --key-id "$APPSTORE_API_KEY_ID" --issuer "$APPSTORE_API_ISSUER_ID"
     sent=$1 stapled=$2
     shift 2
-    # What has become of the earlier ones: their answers may come long after we have stopped waiting.
-    xcrun notarytool history "$@" 2> /dev/null | grep -E 'createdDate|status' | head -12 || true
-    # Usually minutes, but the first programs of a new developer may wait for hours: the log shows that at once.
-    xcrun notarytool submit "$sent" --wait --timeout 100m "$@" 2>&1 | tee "$work/answer"
+    xcrun notarytool submit "$sent" "$@" 2>&1 | tee "$work/answer"
+    id=$(awk '$1 == "id:" { print $2; exit }' "$work/answer")
+    [ -n "$id" ] || exit 1
+    # Usually minutes. The first programs of a new developer may wait for days: tools/notary.py tells when it is worth trying
+    # again. Three times, because the Macs of GitHub lose the network now and then.
+    for _ in 1 2 3; do
+        xcrun notarytool wait "$id" --timeout 15m "$@" 2>&1 | tee "$work/answer"
+        ! grep -qE '^ *status: (Accepted|Invalid|Rejected)' "$work/answer" || break
+        sleep "${PAUSE:-60}"
+    done
     # A refusal is not an error for the tool itself. Why, its log says.
     grep -q '^ *status: Accepted' "$work/answer" || {
-        xcrun notarytool log "$(awk '$1 == "id:" { print $2; exit }' "$work/answer")" "$@" || true
+        xcrun notarytool log "$id" "$@" || true
         exit 1
     }
     xcrun stapler staple "$stapled"
