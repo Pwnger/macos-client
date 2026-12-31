@@ -18,7 +18,9 @@ if [ -n "${MACOS_CERTIFICATE_P12_BASE64:-}" ]; then
     security list-keychains -d user | xargs security list-keychains -d user -s "$work/keys.keychain-db"
     security import "$work/key.p12" -k "$work/keys.keychain-db" -P "$MACOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
     security set-key-partition-list -S apple-tool:,apple: -s -k "$pass" "$work/keys.keychain-db" > /dev/null
-    who=$(security find-identity -v -p codesigning "$work/keys.keychain-db" | awk 'NR == 1 { print $2 }')
+    # Outside the App Store macOS trusts no other kind.
+    who=$(security find-identity -v -p codesigning "$work/keys.keychain-db" | awk '/"Developer ID Application:/ { print $2; exit }')
+    [ -n "$who" ] || { echo "no valid Developer ID Application certificate with its key in MACOS_CERTIFICATE_P12_BASE64" >&2; exit 1; }
     how="--options runtime --timestamp --keychain $work/keys.keychain-db"
 fi
 # From the inside out: the signature of the whole covers the parts. $how is empty or several words.
@@ -31,8 +33,17 @@ fi
 codesign --verify --deep --strict "$app"
 # Apple looks through a file and gives a ticket for it. The program gets one too: without it the first start asks the internet.
 check() { # <what to send> <what to staple the ticket to>
-    xcrun notarytool submit "$1" --wait --key "$work/key.p8" --key-id "$APPSTORE_API_KEY_ID" --issuer "$APPSTORE_API_ISSUER_ID"
-    xcrun stapler staple "$2"
+    set -- "$1" "$2" --key "$work/key.p8" --key-id "$APPSTORE_API_KEY_ID" --issuer "$APPSTORE_API_ISSUER_ID"
+    sent=$1 stapled=$2
+    shift 2
+    xcrun notarytool submit "$sent" --wait "$@" > "$work/answer" || { cat "$work/answer"; exit 1; }
+    cat "$work/answer"
+    # A refusal is not an error for the tool itself. Why, its log says.
+    grep -q '^ *status: Accepted' "$work/answer" || {
+        xcrun notarytool log "$(awk '$1 == "id:" { print $2; exit }' "$work/answer")" "$@"
+        exit 1
+    }
+    xcrun stapler staple "$stapled"
 }
 apple=
 if [ -n "${APPSTORE_API_KEY_P8_BASE64:-}" ] && [ "$who" != - ]; then
