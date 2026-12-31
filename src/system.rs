@@ -36,15 +36,6 @@ pub fn own_language() {
     unsafe { std::env::set_var("LANGUAGE", names.join(":")) };
 }
 
-/// On a Mac without a graphics card OpenGL draws the first window for a quarter of a minute, and Cairo at once.
-/// shortcut: Cairo loads the processor more; go back to OpenGL when it has been seen to work on several real Macs.
-pub fn own_drawing() {
-    if std::env::var_os("GSK_RENDERER").is_none() {
-        // SAFETY: called at the very start of `main`: nothing of ours reads the environment yet.
-        unsafe { std::env::set_var("GSK_RENDERER", "cairo") };
-    }
-}
-
 /// Whether the screen is locked now or the computer has slept since the last question.
 pub fn locked() -> bool {
     slept() | screen()

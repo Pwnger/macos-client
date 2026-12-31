@@ -13,7 +13,6 @@ use rustix::process::{Resource, Rlimit, setrlimit};
 fn main() -> Result<gtk::glib::ExitCode, std::io::Error> {
     system::own_data();
     system::own_language();
-    system::own_drawing();
     // A crash must not leave a memory dump with keys on the disk.
     setrlimit(Resource::Core, Rlimit { current: Some(0), maximum: Some(0) })?;
     let runtime = tokio::runtime::Runtime::new()?;

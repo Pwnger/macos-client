@@ -10,7 +10,8 @@ trap 'sudo mv /opt/homebrew.away /opt/homebrew' EXIT
 # Beside the database lie its settings, and with them the window lets itself be photographed.
 echo '[window]
 concealed=false' > "$log.db.ini"
-"$1/Contents/MacOS/pwnger" "$log.db" > "$log" 2>&1 &
+# This Mac has no graphics card: with OpenGL the first window takes a quarter of a minute.
+GSK_RENDERER=cairo "$1/Contents/MacOS/pwnger" "$log.db" > "$log" 2>&1 &
 run=$!
 sleep 20
 screencapture -x "$2"
