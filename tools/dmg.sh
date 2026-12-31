@@ -53,11 +53,11 @@ check() { # <what to send> <what to staple the ticket to>
     set -- "$1" "$2" --key "$work/key.p8" --key-id "$APPSTORE_API_KEY_ID" --issuer "$APPSTORE_API_ISSUER_ID"
     sent=$1 stapled=$2
     shift 2
-    xcrun notarytool submit "$sent" --wait "$@" > "$work/answer" || { cat "$work/answer"; exit 1; }
-    cat "$work/answer"
+    # Usually minutes, but the first programs of a new developer may wait for hours: the log shows that at once.
+    xcrun notarytool submit "$sent" --wait --timeout 100m "$@" 2>&1 | tee "$work/answer"
     # A refusal is not an error for the tool itself. Why, its log says.
     grep -q '^ *status: Accepted' "$work/answer" || {
-        xcrun notarytool log "$(awk '$1 == "id:" { print $2; exit }' "$work/answer")" "$@"
+        xcrun notarytool log "$(awk '$1 == "id:" { print $2; exit }' "$work/answer")" "$@" || true
         exit 1
     }
     xcrun stapler staple "$stapled"
