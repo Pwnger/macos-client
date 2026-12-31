@@ -39,6 +39,9 @@ if [ -n "${MACOS_CERTIFICATE_P12_BASE64:-}" ]; then
         exit 1
     }
     how="--options runtime --timestamp --keychain $work/keys.keychain-db"
+elif [ "${GITHUB_REF_TYPE:-}" = tag ]; then
+    echo "a release is signed: MACOS_CERTIFICATE_P12_BASE64 is empty" >&2
+    exit 1
 fi
 # From the inside out: the signature of the whole covers the parts. $how is empty or several words.
 # shellcheck disable=SC2086
@@ -70,6 +73,10 @@ check() { # <what to send> <what to staple the ticket to>
     }
     xcrun stapler staple "$stapled"
 }
+if [ "${GITHUB_REF_TYPE:-}" = tag ] && [ -z "${APPSTORE_API_KEY_P8_BASE64:-}" ]; then
+    echo "a release is checked by Apple: APPSTORE_API_KEY_P8_BASE64 is empty" >&2
+    exit 1
+fi
 apple=
 if [ -n "${APPSTORE_API_KEY_P8_BASE64:-}" ] && [ "$who" != - ]; then
     apple=yes
