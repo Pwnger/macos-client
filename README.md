@@ -38,7 +38,7 @@ The database lies encrypted in `~/Library/Application Support/Pwnger` and stays 
 
 | | macOS |
 |---|---|
-| Bluetooth | no; nearby exchange goes over the local network and through files |
+| Bluetooth | the Mac finds and calls phones and Linux computers; two Macs do not find each other |
 | Camera | no; a QR code is read from a picture or the clipboard |
 | Screen readers | no: GTK for macOS is built without them |
 | Screenshots and recordings | the window asks macOS to leave it out, but since 15.4 programs that record the screen may see it all the same; a switch in the settings lets it be seen |

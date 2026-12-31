@@ -34,6 +34,11 @@ jobs:
       - run: test "$GITHUB_REF_TYPE" != tag || grep -qx "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
       - run: cargo fmt --check
       - run: cargo clippy --all-targets --locked -- -D warnings
+      # The streams that carry the exchange. There is no radio here.
+      - run: cargo test --locked -p msgr-bluetooth --lib
+        working-directory: linux-client/core
+        env:
+          CARGO_BUILD_TARGET: aarch64-apple-darwin
       - run: cargo build --release --locked
       - run: tools/lyrebird.sh target/lyrebird
       - run: python3 tools/bundle.py target/aarch64-apple-darwin/release/pwnger target/lyrebird dist/Pwnger.app
