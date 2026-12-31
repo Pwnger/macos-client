@@ -53,6 +53,8 @@ check() { # <what to send> <what to staple the ticket to>
     set -- "$1" "$2" --key "$work/key.p8" --key-id "$APPSTORE_API_KEY_ID" --issuer "$APPSTORE_API_ISSUER_ID"
     sent=$1 stapled=$2
     shift 2
+    # What has become of the earlier ones: their answers may come long after we have stopped waiting.
+    xcrun notarytool history "$@" 2> /dev/null | grep -E 'createdDate|status' | head -12 || true
     # Usually minutes, but the first programs of a new developer may wait for hours: the log shows that at once.
     xcrun notarytool submit "$sent" --wait --timeout 100m "$@" 2>&1 | tee "$work/answer"
     # A refusal is not an error for the tool itself. Why, its log says.
