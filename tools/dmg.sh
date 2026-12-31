@@ -39,6 +39,9 @@ if [ -n "${MACOS_CERTIFICATE_P12_BASE64:-}" ]; then
         exit 1
     }
     how="--options runtime --timestamp --keychain $work/keys.keychain-db"
+elif [ "${GITHUB_REF_TYPE:-}" = tag ]; then
+    echo "a release is signed: MACOS_CERTIFICATE_P12_BASE64 is empty" >&2
+    exit 1
 fi
 # From the inside out: the signature of the whole covers the parts. $how is empty or several words.
 # shellcheck disable=SC2086
