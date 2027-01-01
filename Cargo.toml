@@ -27,6 +27,7 @@ indexing_slicing = "deny"
 [dependencies]
 gtk = { package = "gtk4", version = "0.11.5", features = ["v4_12"] }
 msgr-core = { path = "linux-client/core/crates/core" }
+msgr-guard = { path = "linux-client/core/crates/guard" }
 msgr-gtk = { package = "pwnger", path = "linux-client/crates/window" }
 msgr-words = { path = "linux-client/core/crates/words" }
 tokio = { version = "1.55.1", features = ["rt-multi-thread", "sync"] }
@@ -56,7 +57,7 @@ objc2-local-authentication = { version = "0.3.2", default-features = false, feat
     "LAContext",
     "block2",
 ] }
-rustix = { version = "1.1.7", features = ["process", "time"] }
+rustix = { version = "1.1.7", features = ["time"] }
 
 [profile.release]
 lto = "fat"
@@ -69,4 +70,5 @@ tor-circmgr = { path = "linux-client/core/vendor/tor-circmgr" }
 tor-dirclient = { path = "linux-client/core/vendor/tor-dirclient" }
 tor-dirmgr = { path = "linux-client/core/vendor/tor-dirmgr" }
 tor-hsservice = { path = "linux-client/core/vendor/tor-hsservice" }
+tor-memquota = { path = "linux-client/core/vendor/tor-memquota" }
 tor-persist = { path = "linux-client/core/vendor/tor-persist" }

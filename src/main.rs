@@ -8,13 +8,11 @@ use std::path::Path;
 
 use gtk::prelude::*;
 use msgr_core::client::Options;
-use rustix::process::{Resource, Rlimit, setrlimit};
 
 fn main() -> Result<gtk::glib::ExitCode, std::io::Error> {
+    msgr_guard::harden();
     system::own_data();
     system::own_language();
-    // A crash must not leave a memory dump with keys on the disk.
-    setrlimit(Resource::Core, Rlimit { current: Some(0), maximum: Some(0) })?;
     let runtime = tokio::runtime::Runtime::new()?;
     let own = msgr_gtk::given();
     let home = gtk::glib::home_dir().join("Library/Application Support/Pwnger");
