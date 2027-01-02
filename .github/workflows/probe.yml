@@ -1,0 +1,32 @@
+name: Probe
+on: push
+permissions:
+  contents: read
+jobs:
+  look:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: brew update --quiet && brew install --quiet adwaita-icon-theme gtk4 libadwaita pygobject3
+      - run: |
+          sw_vers; ls /System/Library/Fonts /System/Library/Fonts/Supplemental | grep -i "deva\|kohinoor\|hindi" || true
+          shot() { name=$1; shift; "$@" > "$name.txt" 2>&1 & p=$!; sleep 14; screencapture -x "$name.png"; kill $p; cat "$name.txt"; }
+          PY=$(brew --prefix)/bin/python3
+          shot plain $PY probe.py
+          shot list $PY probe.py list
+          export GSK_RENDERER=cairo
+          shot cairo $PY probe.py list
+          shot rtl $PY probe.py rtl
+          shot swap $PY probe.py rtl swap
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: probe-${{ matrix.os }}
+          path: "*.png"
