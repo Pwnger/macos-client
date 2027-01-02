@@ -23,6 +23,8 @@ def start(app):
         print("now", font.to_string()); screen.set_property("gtk-font-name", font.to_string())
     win = Adw.ApplicationWindow(application=app, default_width=700, default_height=620)
     view = Adw.ToolbarView(); head = Adw.HeaderBar(show_title=False)
+    keep = lambda bar: (bar.set_show_start_title_buttons(False), (c := Gtk.WindowControls.new(Gtk.PackType.START)).set_property("use-native-controls", True), bar.pack_end(c), c)[3]
+    if "own" in sys.argv: keep(head)
     drop = Gtk.DropDown.new_from_strings(NAMES); head.pack_end(drop); head.pack_start(Gtk.Button(label="start"))
     view.add_top_bar(head)
     box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
@@ -33,7 +35,9 @@ def start(app):
     for n in NAMES: box.append(Gtk.Label(label=n))
     view.set_content(Gtk.ScrolledWindow(child=box))
     if "split" in sys.argv:
-        side = Adw.ToolbarView(); top = Adw.HeaderBar(show_title=False); top.pack_start(Gtk.Button(label="fold")); top.pack_end(Gtk.Button(label="find")); side.add_top_bar(top); side.set_content(Gtk.Label(label="side"))
+        side = Adw.ToolbarView(); top = Adw.HeaderBar(show_title=False)
+        if "own" in sys.argv: keep(top).set_visible("narrow" in sys.argv)
+        top.pack_start(Gtk.Button(label="fold")); top.pack_end(Gtk.Button(label="find")); side.add_top_bar(top); side.set_content(Gtk.Label(label="side"))
         split = Adw.NavigationSplitView(sidebar=Adw.NavigationPage.new(side, "side"), content=Adw.NavigationPage.new(view, "chat")); win.set_content(split)
         if "narrow" in sys.argv: split.set_collapsed(True)
     else: win.set_content(view)

@@ -7,7 +7,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, macos-26]
+        os: [xcode-27, macos-26, macos-15]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
@@ -20,11 +20,12 @@ jobs:
           shot() { name=$1; shift; "$@" > "$name.txt" 2>&1 & p=$!; sleep 14; screencapture -x "$name.png"; kill $p; cat "$name.txt"; }
           PY=$(brew --prefix)/bin/python3
           export GSK_RENDERER=cairo
+          shot before $PY probe.py list
           shot fonts $PY probe.py fonts list
-          shot split $PY probe.py fonts split
-          shot splitrtl $PY probe.py fonts split rtl
-          shot splitswap $PY probe.py fonts split rtl swap
-          shot splitnarrow $PY probe.py fonts split rtl swap narrow
+          shot split $PY probe.py fonts split rtl
+          shot own $PY probe.py fonts split rtl own
+          shot ownnarrow $PY probe.py fonts split rtl own narrow
+          shot ownone $PY probe.py fonts rtl own list
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
