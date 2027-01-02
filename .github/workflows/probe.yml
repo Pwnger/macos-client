@@ -2,32 +2,30 @@ name: Probe
 on: push
 permissions:
   contents: read
+  actions: read
 jobs:
   look:
     strategy:
       fail-fast: false
       matrix:
-        os: [xcode-27, macos-26, macos-15]
+        os: [xcode-27, macos-26]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - run: brew update --quiet && brew install --quiet adwaita-icon-theme gtk4 libadwaita pygobject3
+      - run: gh run download 53337721608 -R Pwnger/macos-client -n image -D dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: mkdir -p image && hdiutil attach -quiet -mountpoint "$PWD/image" dist/*.dmg && cp -R image/Pwnger.app /Applications/
       - run: |
-          sw_vers; ls /System/Library/Fonts /System/Library/Fonts/Supplemental | grep -i "deva\|kohinoor\|hindi" || true
-          shot() { name=$1; shift; "$@" > "$name.txt" 2>&1 & p=$!; sleep 14; screencapture -x "$name.png"; kill $p; cat "$name.txt"; }
-          PY=$(brew --prefix)/bin/python3
-          export GSK_RENDERER=cairo
-          shot before $PY probe.py list
-          shot fonts $PY probe.py fonts list
-          shot split $PY probe.py fonts split rtl
-          shot own $PY probe.py fonts split rtl own
-          shot ownnarrow $PY probe.py fonts split rtl own narrow
-          shot ownone $PY probe.py fonts rtl own list
+          sudo mv /opt/homebrew /opt/homebrew.away
+          for tongue in ar hi en; do
+            printf '[window]\nlanguage=%s\nconcealed=false\n' "$tongue" > "$PWD/$tongue.db.ini"
+            GSK_RENDERER=cairo /Applications/Pwnger.app/Contents/MacOS/pwnger "$PWD/$tongue.db" > "$tongue.txt" 2>&1 & p=$!
+            sleep 20; screencapture -x "$tongue.png"; kill $p; cat "$tongue.txt"
+          done
+          sudo mv /opt/homebrew.away /opt/homebrew
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: probe-${{ matrix.os }}
+          name: shots-${{ matrix.os }}
           path: "*.png"
