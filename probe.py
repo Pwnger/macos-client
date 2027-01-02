@@ -17,6 +17,10 @@ def fonts(widget, how):
         if n: bad.append("%s %d" % (name, n))
     print("families", how, "unknown:", ", ".join(bad) or "none", flush=True)
 def start(app):
+    if "fonts" in sys.argv:
+        screen = Gtk.Settings.get_default(); font = Pango.FontDescription.from_string(screen.get_property("gtk-font-name"))
+        font.set_family(font.get_family() + ",Kohinoor Devanagari,Mukta Mahee,Kohinoor Gujarati,Noto Sans Oriya,Tamil Sangam MN,Kohinoor Telugu,Noto Sans Kannada,Malayalam Sangam MN")
+        print("now", font.to_string()); screen.set_property("gtk-font-name", font.to_string())
     win = Adw.ApplicationWindow(application=app, default_width=700, default_height=620)
     view = Adw.ToolbarView(); head = Adw.HeaderBar(show_title=False)
     drop = Gtk.DropDown.new_from_strings(NAMES); head.pack_end(drop); head.pack_start(Gtk.Button(label="start"))
@@ -27,12 +31,18 @@ def start(app):
     for c in ["", "k", "t", "a", "b", "c", "d", "e", "f"]:
         l = Gtk.Label(label="हिन्दी नमस्ते " + (c or "default"), css_classes=["title-1"] + ([c] if c else [])); box.append(l)
     for n in NAMES: box.append(Gtk.Label(label=n))
-    view.set_content(Gtk.ScrolledWindow(child=box)); win.set_content(view); win.present()
+    view.set_content(Gtk.ScrolledWindow(child=box))
+    if "split" in sys.argv:
+        side = Adw.ToolbarView(); top = Adw.HeaderBar(show_title=False); top.pack_start(Gtk.Button(label="fold")); top.pack_end(Gtk.Button(label="find")); side.add_top_bar(top); side.set_content(Gtk.Label(label="side"))
+        split = Adw.NavigationSplitView(sidebar=Adw.NavigationPage.new(side, "side"), content=Adw.NavigationPage.new(view, "chat")); win.set_content(split)
+        if "narrow" in sys.argv: split.set_collapsed(True)
+    else: win.set_content(view)
+    win.present()
     def later():
         print("font:", Gtk.Settings.get_default().get_property("gtk-font-name"), "renderer:", type(win.get_renderer()).__name__, flush=True)
         for w in walk(box):
             if isinstance(w, Gtk.Label) and "title-1" in w.get_css_classes(): fonts(w, w.get_label().split()[-1])
-        sides = [w for w in walk(head) if isinstance(w, Gtk.WindowControls)]
+        sides = [w for w in walk(win) if isinstance(w, Gtk.WindowControls)]
         for w in sides:
             print("controls", w.get_side(), w.get_empty(), w.get_property("use-native-controls"), flush=True)
             if swap: w.set_side(Gtk.PackType.END if w.get_side() == Gtk.PackType.START else Gtk.PackType.START)
