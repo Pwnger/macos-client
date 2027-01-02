@@ -50,6 +50,7 @@ objc2-foundation = { version = "0.3.2", default-features = false, features = [
     "NSError",
     "NSNotification",
     "NSOperation",
+    "NSProcessInfo",
     "NSString",
 ] }
 objc2-local-authentication = { version = "0.3.2", default-features = false, features = [

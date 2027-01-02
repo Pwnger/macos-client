@@ -14,7 +14,7 @@
     <key>LSApplicationCategoryType</key><string>public.app-category.social-networking</string>
     <key>LSMinimumSystemVersion</key><string>15.0</string>
     <key>NSHighResolutionCapable</key><true/>
-    <key>NSMicrophoneUsageDescription</key><string>Voice messages: a click on the button starts a recording, the next one ends and sends it.</string>
+    <key>NSMicrophoneUsageDescription</key><string>Voice messages: a click on the button starts a recording. It is sent only when you press Send.</string>
     <key>NSLocalNetworkUsageDescription</key><string>Exchange with people nearby without the internet, when you switch it on.</string>
     <!-- A saved file of somebody else opens only after the question of the system. -->
     <key>LSFileQuarantineEnabled</key><true/>

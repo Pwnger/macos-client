@@ -1,8 +1,9 @@
 //! Calls of macOS. The only place with `unsafe`.
 #![allow(unsafe_code)]
 
+use std::cell::OnceCell;
 use std::ptr::NonNull;
-use std::sync::atomic::{AtomicI64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::sync::{LazyLock, Mutex};
 use std::time::Instant;
 
@@ -12,13 +13,13 @@ use gtk::prelude::*;
 use msgr_gtk::finger::{Answer, Finger};
 use objc2::MainThreadMarker;
 use objc2::rc::Retained;
-use objc2::runtime::Bool;
+use objc2::runtime::{Bool, NSObjectProtocol, ProtocolObject};
 use objc2_app_kit::{
     NSApplication, NSWindowSharingType, NSWorkspace, NSWorkspaceWillPowerOffNotification,
 };
 use objc2_core_foundation::{CFBoolean, CFLocale, CFString, CFType};
 use objc2_core_graphics::CGSessionCopyCurrentDictionary;
-use objc2_foundation::{NSError, NSNotification, NSString};
+use objc2_foundation::{NSActivityOptions, NSError, NSNotification, NSProcessInfo, NSString};
 use objc2_local_authentication::{LAContext, LAPolicy};
 use rustix::time::{ClockId, clock_gettime};
 use tokio::sync::oneshot;
@@ -68,10 +69,30 @@ fn screen() -> bool {
     let Some(session) = CGSessionCopyCurrentDictionary() else { return false };
     // SAFETY: the keys of this dictionary are strings, the values are objects of Core Foundation.
     let session = unsafe { session.cast_unchecked::<CFString, CFType>() };
+    let said = |key| {
+        let value = session.get(&CFString::from_static_str(key))?;
+        Some(value.downcast_ref::<CFBoolean>().is_none_or(CFBoolean::as_bool))
+    };
+    // Somebody else sits down at the computer. Only the change counts: a session seen from afar never has the screen.
+    static AWAY: AtomicBool = AtomicBool::new(true);
+    let away = said("kCGSSessionOnConsoleKey") == Some(false);
+    let left = !AWAY.swap(away, Ordering::Relaxed) && away;
     // While the screen is open, the system leaves this key out.
-    session
-        .get(&CFString::from_static_str("CGSSessionScreenIsLocked"))
-        .is_some_and(|value| value.downcast_ref::<CFBoolean>().is_none_or(CFBoolean::as_bool))
+    left || said("CGSSessionScreenIsLocked") == Some(true)
+}
+
+/// Letters have to come while the window is closed or covered: the system would slow such a program down. The computer may
+/// still fall asleep.
+pub fn stay_awake() {
+    thread_local!(static WORK: OnceCell<Retained<ProtocolObject<dyn NSObjectProtocol>>> = const { OnceCell::new() });
+    WORK.with(|work| {
+        work.get_or_init(|| {
+            NSProcessInfo::processInfo().beginActivityWithOptions_reason(
+                NSActivityOptions::UserInitiatedAllowingIdleSystemSleep,
+                &NSString::from_str("Messages arrive"),
+            )
+        });
+    });
 }
 
 /// Keeps the windows out of screenshots and recordings, or lets them in again.

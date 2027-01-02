@@ -30,5 +30,6 @@ fn main() -> Result<gtk::glib::ExitCode, std::io::Error> {
         finger: Some(system::TOUCH_ID),
     };
     system::before_power_off();
+    system::stay_awake();
     Ok(msgr_gtk::application(config).run_with_args::<&str>(&[]))
 }
