@@ -23,11 +23,13 @@ H
 swiftc hello.swift -o hello
 make 6; cp hello /Applications/V6.app/Contents/MacOS/pwnger; sign 6
 make 7 "Delete :LSFileQuarantineEnabled" "Delete :CFBundleIconFile"; rm -rf /Applications/V7.app/Contents/{Frameworks,Resources,MacOS/lyrebird}; cp hello /Applications/V7.app/Contents/MacOS/pwnger; sign 7
-for n in 0 1 2 3 4 5 6 7; do open "/Applications/V$n.app"; sleep 4; done
+for n in 0 1 2 3 4 5 6 7; do open "/Applications/V$n.app" & sleep 4; done
+sleep 6; screencapture -x shots/ours.png
 ls /Applications > shots/apps.txt
-for a in "Google Chrome" Firefox "Microsoft Edge"; do open -a "$a" 2>&1; sleep 4; done
+for a in "Google Chrome" Firefox "Microsoft Edge"; do open -a "$a" & sleep 5; done
 sleep 8; screencapture -x shots/all.png
 pgrep -lf 'V[0-7].app' > shots/running.txt
 for n in 0 4 6; do vtool -show-build "/Applications/V$n.app/Contents/MacOS/pwnger"; done > shots/builds.txt 2>&1
 log show --last 3m --style compact --predicate '(process == "Dock" OR process == "lsd" OR process == "iconservicesagent" OR process == "syspolicyd" OR process == "CoreServicesUIAgent") AND (eventMessage CONTAINS[c] "org.example.v" OR eventMessage CONTAINS[c] "unsupported" OR eventMessage CONTAINS[c] "prohibit" OR eventMessage CONTAINS[c] "/V0.app")' | head -300 > shots/log.txt
 sudo mv /opt/homebrew.away /opt/homebrew
+exit 0
