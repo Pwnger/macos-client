@@ -45,7 +45,11 @@ def start(app):
         sides = [w for w in walk(win) if isinstance(w, Gtk.WindowControls)]
         for w in sides:
             print("controls", w.get_side(), w.get_empty(), w.get_property("use-native-controls"), flush=True)
-            if swap: w.set_side(Gtk.PackType.END if w.get_side() == Gtk.PackType.START else Gtk.PackType.START)
+            if swap:
+                # The place that has been kept goes only together with the buttons of the system.
+                w.set_property("use-native-controls", False)
+                w.set_side(Gtk.PackType.END if w.get_side() == Gtk.PackType.START else Gtk.PackType.START)
+                w.set_property("use-native-controls", True)
         if "list" in sys.argv: drop.activate()
     GLib.timeout_add(4000, lambda: later())
 print("GTK", Gtk.get_major_version(), Gtk.get_minor_version(), Gtk.get_micro_version(), "Pango", Pango.version_string(), flush=True)
