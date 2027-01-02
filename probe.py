@@ -9,31 +9,29 @@ def walk(w):
     c = w.get_first_child()
     while c:
         yield from walk(c); c = c.get_next_sibling()
-def fonts(widget, text):
-    layout = widget.create_pango_layout(text); it = layout.get_iter(); out = []
-    while True:
-        run = it.get_run_readonly()
-        if run:
-            f = run.item.analysis.font
-            out.append("%s glyphs=%s lang=%s" % (f.describe().to_string() if f else None, [g.glyph for g in run.glyphs.glyphs][:12], run.item.analysis.language.to_string()))
-        if not it.next_run(): break
-    print(text, "unknown:", layout.get_unknown_glyphs_count(), "|", " ; ".join(out), flush=True)
+WORDS = dict(hindi="हिन्दी", bengali="বাংলা", punjabi="ਪੰਜਾਬੀ", gujarati="ગુજરાતી", oriya="ଓଡ଼ିଆ", tamil="தமிழ்", telugu="తెలుగు", kannada="ಕನ್ನಡ", malayalam="മലയാളം", sinhala="සිංහල", thai="ภาษาไทย", lao="ພາສາລາວ", khmer="ភាសាខ្មែរ", burmese="မြန်မာ", tibetan="བོད", georgian="ქართული", armenian="Հայերեն", hebrew="עברית", arabic="العربية", urdu="اُردُو پښتو", amharic="አማርኛ", korean="한국어", chinese="中文 臺灣", japanese="日本語 かな", mongolian="ᠮᠣᠩᠭᠣᠯ", greek="Ελληνικά", emoji="😀❤️", signs="⇄ ▒ → ✓ № ₽ ₴ ₹")
+def fonts(widget, how):
+    bad = []
+    for name, text in WORDS.items():
+        n = widget.create_pango_layout(text).get_unknown_glyphs_count()
+        if n: bad.append("%s %d" % (name, n))
+    print("families", how, "unknown:", ", ".join(bad) or "none", flush=True)
 def start(app):
     win = Adw.ApplicationWindow(application=app, default_width=700, default_height=620)
     view = Adw.ToolbarView(); head = Adw.HeaderBar(show_title=False)
     drop = Gtk.DropDown.new_from_strings(NAMES); head.pack_end(drop); head.pack_start(Gtk.Button(label="start"))
     view.add_top_bar(head)
     box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
-    css = Gtk.CssProvider(); css.load_from_string(".k { font-family: 'Kohinoor Devanagari'; } .s { font-family: 'Devanagari Sangam MN'; } .m { font-family: 'Devanagari MT'; } .i { font-family: 'ITF Devanagari'; } .t { font-family: Sans; }")
+    css = Gtk.CssProvider(); css.load_from_string(".k { font-family: 'Kohinoor Devanagari'; } .s { font-family: 'Devanagari Sangam MN'; } .m { font-family: 'Devanagari MT'; } .i { font-family: 'ITF Devanagari'; } .t { font-family: Sans; } .a { font-family: '.AppleSystemUIFont', Sans; } .b { font-family: '.AppleSystemUIFont', 'Kohinoor Devanagari'; } .c { font-family: '.AppleSystemUIFont', 'Helvetica Neue'; } .d { font-family: 'Helvetica Neue'; } .e { font-family: system-ui; } .f { font-family: 'SF Pro Text', 'SF Pro'; }")
     Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), css, 800)
-    for c in ["", "k", "s", "m", "i", "t"]:
+    for c in ["", "k", "t", "a", "b", "c", "d", "e", "f"]:
         l = Gtk.Label(label="हिन्दी नमस्ते " + (c or "default"), css_classes=["title-1"] + ([c] if c else [])); box.append(l)
     for n in NAMES: box.append(Gtk.Label(label=n))
     view.set_content(Gtk.ScrolledWindow(child=box)); win.set_content(view); win.present()
     def later():
         print("font:", Gtk.Settings.get_default().get_property("gtk-font-name"), "renderer:", type(win.get_renderer()).__name__, flush=True)
         for w in walk(box):
-            if isinstance(w, Gtk.Label): fonts(w, w.get_label())
+            if isinstance(w, Gtk.Label) and "title-1" in w.get_css_classes(): fonts(w, w.get_label().split()[-1])
         sides = [w for w in walk(head) if isinstance(w, Gtk.WindowControls)]
         for w in sides:
             print("controls", w.get_side(), w.get_empty(), w.get_property("use-native-controls"), flush=True)
