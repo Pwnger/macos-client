@@ -8,30 +8,13 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 30
     steps:
-      - run: |
-          gh run download 53337721608 -R Pwnger/macos-client -n image -D dist/new
-          gh release download v0.1.2 -R Pwnger/macos-client -p '*.dmg' -D dist/old
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: gh run download 53337721608 -R Pwnger/macos-client -n image -D dist/new
         env:
           GH_TOKEN: ${{ github.token }}
-      - run: |
-          R=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
-          sudo mv /opt/homebrew /opt/homebrew.away
-          for one in new old; do
-            mkdir -p "m-$one"; hdiutil attach -quiet -mountpoint "$PWD/m-$one" dist/$one/*.dmg
-            rm -rf /Applications/Pwnger.app; cp -R "m-$one/Pwnger.app" /Applications/
-            A=/Applications/Pwnger.app
-            { plutil -p $A/Contents/Info.plist; codesign -dvv $A; spctl -a -vv $A; ls -la $A/Contents/Resources; } > "$one.txt" 2>&1 || true
-            $A/Contents/MacOS/pwnger "$PWD/$one-exec.db" > "$one-exec.txt" 2>&1 & p=$!
-            sleep 15; screencapture -x "$one-exec.png"; kill $p; sleep 3
-            open $A >> "$one.txt" 2>&1 || true
-            sleep 15; screencapture -x "$one-open.png"; pkill -x pwnger || true; sleep 3
-            $R -dump | grep -i -B12 -A45 'com.pwnall.pwnger' > "$one-ls.txt" || true
-          done
-          sudo mv /opt/homebrew.away /opt/homebrew
+      - run: bash look.sh
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: shots
-          path: |
-            *.png
-            *.txt
+          path: shots
